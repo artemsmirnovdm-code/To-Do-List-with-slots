@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Список дел — слоты</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 500px;
+      margin: 40px auto;
+      padding: 0 16px;
+      background: #f5f5f5;
+    }
+
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+    }
+
+    .card-footer {
+      margin-top: 12px;
+      border-top: 1px solid #eee;
+      padding-top: 8px;
+      color: gray;
+      font-size: 0.9rem;
+    }
+
+    input {
+      padding: 8px;
+      font-size: 15px;
+      width: 70%;
+    }
+
+    button {
+      padding: 8px 12px;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+
+    ul { padding: 0; margin-top: 12px; }
+
+    li {
+      background: #f9f9f9;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 6px;
+      list-style: none;
+    }
+
+    .done span { text-decoration: line-through; color: gray; }
+    span { flex: 1; }
+
+    .del {
+      border: none;
+      background: none;
+      color: red;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    p { color: gray; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- используем компонент card с разными слотами -->
+  <my-card>
+
+    <!-- слот заголовка -->
+    <template #header>
+      📝 Список дел
+    </template>
+
+    <!-- слот по умолчанию — основной контент -->
+    <div>
+      <input v-model="newTodo" @keyup.enter="add" placeholder="Новая задача..." />
+      <button @click="add">Добавить</button>
+    </div>
+
+    <ul v-if="todos.length">
+      <!-- передаём каждую задачу в компонент todo-item через слот -->
+      <todo-item
+        v-for="todo in todos"
+        :key="todo.id"
+        :todo="todo"
+        @remove="remove"
+        @toggle="toggle"
+      >
+        <!-- именованный слот для иконки статуса -->
+        <template #icon>
+          {{ todo.done ? '✅' : '⬜' }}
+        </template>
+
+      </todo-item>
+    </ul>
+
+    <p v-else>Задач нет. Добавь первую!</p>
+
+    <!-- слот футера -->
+    <template #footer>
+      Выполнено {{ done }} из {{ todos.length }}
+    </template>
+
+  </my-card>
+
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script>
+
+  const { createApp, ref, computed } = Vue
+
+  // компонент карточки — просто обёртка со слотами
+  const MyCard = {
+    template: `
+      <div class="card">
+        <div class="card-header">
+          <slot name="header">Без заголовка</slot>
+        </div>
+
+        <!-- дефолтный слот - сюда идёт основной контент -->
+        <slot></slot>
+
+        <div class="card-footer">
+          <slot name="footer"></slot>
+        </div>
+      </div>
+    `
+  }
+
+  // компонент одной задачи
+  // слот #icon позволяет родителю менять иконку как хочет
+  const TodoItem = {
+    props: ['todo'],
+    emits: ['toggle', 'remove'],
+    template: `
+      <li :class="{ done: todo.done }">
+
+        <!-- слот для иконки - родитель решает что показывать -->
+        <slot name="icon"></slot>
+
+        <input type="checkbox" :checked="todo.done" @change="$emit('toggle', todo.id)" />
+        <span>{{ todo.text }}</span>
+        <button class="del" @click="$emit('remove', todo.id)">✕</button>
+      </li>
+    `
+  }
+
+  createApp({
+    components: { MyCard, TodoItem },
+
+    setup() {
+      const newTodo = ref('')
+
+      const todos = ref([
+        { id: 1, text: 'Купить продукты', done: false },
+        { id: 2, text: 'Позвонить маме',  done: true  },
+        { id: 3, text: 'Сделать домашку', done: false },
+      ])
+
+      function add() {
+        if (!newTodo.value.trim()) return
+        todos.value.push({ id: Date.now(), text: newTodo.value, done: false })
+        newTodo.value = ''
+      }
+
+      function toggle(id) {
+        const todo = todos.value.find(t => t.id === id)
+        todo.done = !todo.done
+      }
+
+      function remove(id) {
+        todos.value = todos.value.filter(t => t.id !== id)
+      }
+
+      const done = computed(() => todos.value.filter(t => t.done).length)
+
+      return { newTodo, todos, add, toggle, remove, done }
+    }
+  }).mount('#app')
+
+</script>
+
+</body>
+</html>
